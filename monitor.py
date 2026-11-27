@@ -3,7 +3,7 @@ import os
 import re
 import urllib.request
 from pathlib import Path
-from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
 
 HOME_URL = "https://www.abcbullion.com"
 STATE_FILE = Path("last_price.json")
@@ -12,21 +12,48 @@ NTFY_TOPIC = os.environ["NTFY_TOPIC"]
 
 
 def fetch_gold_aud(url: str) -> float:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-            "Accept-Language": "en-AU,en;q=0.9",
-        },
-    )
-    html = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", errors="ignore")
-    soup = BeautifulSoup(html, "html.parser")
-    text = soup.get_text(" ", strip=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/131.0.0.0 Safari/537.36"
+            ),
+            locale="en-AU",
+            timezone_id="Australia/Sydney",
+            viewport={"width": 1366, "height": 900},
+        )
+        page = context.new_page()
+        page.goto(url, wait_until="domcontentloaded", timeout=45000)
 
-    # Match "Buy Gold" followed by a price figure like 5522.39oz or $5,522.39
-    match = re.search(r"Buy\s+Gold\s+\$?\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})", text, re.IGNORECASE)
+        # Wait until the live ticker text ("Buy Gold" + numeric price) appears
+        page.wait_for_function(
+            """() => /Buy\\s+Gold\\s+\\$?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}/i.test(document.body.innerText)""",
+            timeout=30000,
+        )
+
+        # Ensure currency selector in header is set to AUD (US runner IPs may default to USD)
+        header_text = page.locator("header").inner_text()
+        if "AUD" not in header_text:
+            for label in ["USD", "HKD", "CNY", "SGD", "NZD"]:
+                toggle = page.locator("header").get_by_text(label, exact=False).first
+                if toggle.count() > 0:
+                    toggle.click()
+                    page.get_by_text("AUD", exact=True).first.click()
+                    page.wait_for_timeout(2000)
+                    break
+
+        body_text = page.inner_text("body")
+        browser.close()
+
+    match = re.search(
+        r"Buy\s+Gold\s+\$?\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})",
+        body_text,
+        re.IGNORECASE,
+    )
     if not match:
-        raise ValueError("Could not find 'Buy Gold' spot price in fetched HTML.")
+        raise ValueError("Could not find 'Buy Gold' spot price after rendering page.")
 
     return float(match.group(1).replace(",", ""))
 
@@ -64,7 +91,7 @@ if __name__ == "__main__":
     current_price = fetch_gold_aud(HOME_URL)
     previous_price = load_last_price()
 
-    print(f"Polled Gold price: {current_price:,.2f}")
+    print(f"Polled Gold AUD price: {current_price:,.2f}")
     if previous_price is None:
         save_last_price(current_price)
         print("Baseline recorded; no previous price to compare.")
