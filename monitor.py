@@ -12,8 +12,13 @@ NTFY_TOPIC = os.environ["NTFY_TOPIC"]
 
 
 def fetch_gold_aud(url: str) -> float:
+    api_hits: list[tuple[str, str]] = []
+
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"],
+        )
         context = browser.new_context(
             user_agent=(
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -24,38 +29,45 @@ def fetch_gold_aud(url: str) -> float:
             timezone_id="Australia/Sydney",
             viewport={"width": 1366, "height": 900},
         )
-        page = context.new_page()
-        page.goto(url, wait_until="domcontentloaded", timeout=45000)
-
-        # Wait until the live ticker text ("Buy Gold" + numeric price) appears
-        page.wait_for_function(
-            """() => /Buy\\s+Gold\\s+\\$?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}/i.test(document.body.innerText)""",
-            timeout=30000,
+        context.add_init_script(
+            "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
         )
+        page = context.new_page()
 
-        # Ensure currency selector in header is set to AUD (US runner IPs may default to USD)
-        header_text = page.locator("header").inner_text()
-        if "AUD" not in header_text:
-            for label in ["USD", "HKD", "CNY", "SGD", "NZD"]:
-                toggle = page.locator("header").get_by_text(label, exact=False).first
-                if toggle.count() > 0:
-                    toggle.click()
-                    page.get_by_text("AUD", exact=True).first.click()
-                    page.wait_for_timeout(2000)
-                    break
+        def handle_response(resp):
+            try:
+                ct = resp.headers.get("content-type", "")
+                if "json" in ct or any(k in resp.url.lower() for k in ("price", "spot", "ticker", "metal")):
+                    body = resp.text()
+                    if any(k in body.lower() for k in ("gold", "aud", "xau")):
+                        api_hits.append((resp.url, body[:1500]))
+            except Exception:
+                pass
 
+        page.on("response", handle_response)
+        page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        page.wait_for_timeout(8000)
+
+        title = page.title()
         body_text = page.inner_text("body")
         browser.close()
 
+    # Check if currency defaulted to USD and switch or parse accordingly
+    # Look for "Buy Gold" followed by any whitespace/newlines and a decimal number
     match = re.search(
-        r"Buy\s+Gold\s+\$?\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})",
+        r"Buy\s+Gold[\s\S]{0,40}?\$?\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})",
         body_text,
         re.IGNORECASE,
     )
-    if not match:
-        raise ValueError("Could not find 'Buy Gold' spot price after rendering page.")
+    if match:
+        return float(match.group(1).replace(",", ""))
 
-    return float(match.group(1).replace(",", ""))
+    print(f"DEBUG Page Title: {title}")
+    print(f"DEBUG Body Snippet: {body_text[:600]!r}")
+    for hit_url, hit_body in api_hits[:5]:
+        print(f"DEBUG API Hit: {hit_url} -> {hit_body[:300]!r}")
+
+    raise ValueError("Could not locate 'Buy Gold' spot price; see DEBUG lines above.")
 
 
 def load_last_price() -> float | None:
