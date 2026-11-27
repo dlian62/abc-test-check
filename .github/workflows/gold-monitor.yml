@@ -24,11 +24,6 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Playwright and Chromium
-        run: |
-          pip install playwright
-          playwright install chromium
-
       - name: Run price monitor
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
