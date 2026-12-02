@@ -1,8 +1,7 @@
 name: 10-Minute Gold Spot Monitor
 
 on:
-  schedule:
-    - cron: "*/10 * * * *"
+
   workflow_dispatch:
 
 concurrency:
