@@ -38,4 +38,3 @@ jobs:
             git commit -m "Update baseline spot price"
             git push
           fi
-
