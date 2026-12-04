@@ -9,6 +9,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   check-gold:
@@ -36,3 +37,12 @@ jobs:
             git commit -m "Update baseline spot price"
             git push
           fi
+
+      - name: Prune old workflow runs (keep latest 10)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --workflow=gold-monitor.yml --limit 500 --json databaseId,status \
+            --jq '[.[] | select(.status == "completed")][10:] | .[].databaseId' | \
+            xargs -r -n1 gh run delete
