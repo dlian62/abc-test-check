@@ -1,7 +1,8 @@
 name: 10-Minute Gold Spot Monitor
 
 on:
-
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -37,3 +38,4 @@ jobs:
             git commit -m "Update baseline spot price"
             git push
           fi
+
