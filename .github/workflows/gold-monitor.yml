@@ -39,11 +39,11 @@ jobs:
             git push
           fi
 
-      - name: Prune old workflow runs (keep latest 10)
+      - name: Prune old workflow runs (keep latest 5)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run list --workflow=gold-monitor.yml --limit 50 --json databaseId,status \
-            --jq '[.[] | select(.status == "completed")][10:] | .[].databaseId' | \
+            --jq '[.[] | select(.status == "completed")][5:] | .[].databaseId' | \
             xargs -r -n1 gh run delete
