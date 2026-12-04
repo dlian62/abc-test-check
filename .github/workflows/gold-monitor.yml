@@ -26,7 +26,7 @@ jobs:
       - name: Run price monitor
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python monitor.py
+        run: python -u monitor.py
 
       - name: Commit updated baseline if changed
         run: |
@@ -35,6 +35,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add last_price.json
             git commit -m "Update baseline spot price"
+            git pull --rebase origin main
             git push
           fi
 
@@ -43,6 +44,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run list --workflow=gold-monitor.yml --limit 500 --json databaseId,status \
+          gh run list --workflow=gold-monitor.yml --limit 50 --json databaseId,status \
             --jq '[.[] | select(.status == "completed")][10:] | .[].databaseId' | \
             xargs -r -n1 gh run delete
