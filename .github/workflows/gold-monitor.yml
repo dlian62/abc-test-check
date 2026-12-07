@@ -47,5 +47,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run list --workflow=gold-monitor.yml --limit 50 --json databaseId,status \
-            --jq '[.[] | select(.status == "completed")][0:6] | .[].databaseId' | \
+          --jq '[.[] | select(.status == "completed")] | del(.[0:6]) | .[].databaseId' | \
             xargs -r -n1 gh run delete
