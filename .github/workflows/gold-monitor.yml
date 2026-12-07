@@ -41,6 +41,7 @@ jobs:
               git rebase --continue
             fi
             git push
+          fi
       - name: Prune old workflow runs (keep latest 6)
         if: always()
         env:
