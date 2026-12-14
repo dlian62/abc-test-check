@@ -6,7 +6,7 @@ from pathlib import Path
 
 SPOT_URL = "https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/AUD"
 STATE_FILE = Path("last_price.json")
-PCT_THRESHOLD = 0.0075  # 0.75% increase over the immediately preceding price
+PCT_THRESHOLD = 0.006  # 0.6% increase over the immediately preceding price
 NTFY_TOPIC = os.environ["NTFY_TOPIC"]
 
 POLL_INTERVAL_SEC = 90   # Sample once every 90 seconds
@@ -86,7 +86,7 @@ if __name__ == "__main__":
                     high_tide = current_price
                     if is_step_spike:
                         send_alert(
-                            "Gold AUD +0.75% Spike Alert",
+                               "Gold AUD +0.6% Spike Alert",                     
                             f"Gold AUD jumped +{pct_change:.2f}%: ${previous_price:,.2f} -> ${current_price:,.2f}",
                         )
                         time.sleep(1)
