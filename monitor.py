@@ -107,10 +107,10 @@ if __name__ == "__main__":
                     print(" -> New high tide; two alerts sent.")
                 elif is_step_spike:
                     send_alert(
-                        "Gold AUD +0.75% Spike Alert",
+                        "Gold AUD +0.6% Spike Alert",
                         f"Gold AUD spiked +{pct_change:.2f}%: ${previous_price:,.2f} -> ${current_price:,.2f}",
                     )
-                    print(" -> Step spike threshold met (+0.75%+); single alert sent.")
+                    print(" -> Step spike threshold met (+0.6%+); single alert sent.")
 
             save_state(current_price, high_tide)
             previous_price = current_price
